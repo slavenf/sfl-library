@@ -17,6 +17,9 @@
 #include <sstream>
 #include <vector>
 
+#define BEGIN_TEST(x) PRINT(x)
+#define END_TEST()
+
 void test_small_vector_1()
 {
     #undef   TPARAM_ALLOCATOR
@@ -60,3 +63,20 @@ int main()
     test_small_vector_4();
     test_small_vector_5();
 }
+
+#if SFL_CPP_VERSION >= SFL_CPP_20
+
+#undef  BEGIN_TEST
+#undef  END_TEST
+
+#define BEGIN_TEST(x) static_assert([](){
+#define END_TEST()    return true;}());
+
+#undef  TPARAM_ALLOCATOR
+#define TPARAM_ALLOCATOR std::allocator
+
+#define TEST_CPP20_CONSTEXPR
+
+#include "small_vector.inc"
+
+#endif // SFL_CPP_VERSION >= SFL_CPP_20

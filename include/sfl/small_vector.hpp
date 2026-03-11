@@ -42,6 +42,7 @@
 #include <sfl/detail/tags/from_range_t.hpp>
 #include <sfl/detail/type_traits/enable_if_t.hpp>
 #include <sfl/detail/type_traits/is_input_iterator.hpp>
+#include <sfl/detail/utility/optional_value.hpp>
 #include <sfl/detail/allocator_traits.hpp>
 #include <sfl/detail/cpp.hpp>
 #include <sfl/detail/exceptions.hpp>
@@ -56,6 +57,7 @@
 #include <type_traits>      // is_same, is_nothrow_xxxxx
 #include <utility>          // forward, move, pair
 
+
 namespace sfl
 {
 
@@ -64,6 +66,26 @@ template < typename T,
            typename Allocator = std::allocator<T> >
 class small_vector
 {
+private:
+
+    #if 1
+
+    using priv_value_type = sfl::dtl::optional_value<T>;
+
+    using priv_allocator_type = typename sfl::dtl::allocator_traits<Allocator>::template rebind_alloc<priv_value_type>;
+
+    using priv_pointer = typename sfl::dtl::allocator_traits<priv_allocator_type>::pointer;
+
+    #else
+
+    using priv_value_type = T;
+
+    using priv_allocator_type = Allocator;
+
+    using priv_pointer = typename sfl::dtl::allocator_traits<priv_allocator_type>::pointer;
+
+    #endif
+
 public:
 
     using allocator_type         = Allocator;
@@ -72,8 +94,13 @@ public:
     using difference_type        = typename sfl::dtl::allocator_traits<allocator_type>::difference_type;
     using reference              = T&;
     using const_reference        = const T&;
+    #if 1
+    using pointer                = sfl::dtl::optional_value_pointer<T, typename sfl::dtl::allocator_traits<priv_allocator_type>::void_pointer>;
+    using const_pointer          = sfl::dtl::optional_value_pointer<const T, typename sfl::dtl::allocator_traits<priv_allocator_type>::void_pointer>;
+    #else
     using pointer                = typename sfl::dtl::allocator_traits<allocator_type>::pointer;
     using const_pointer          = typename sfl::dtl::allocator_traits<allocator_type>::const_pointer;
+    #endif
     using iterator               = sfl::dtl::normal_iterator<pointer, false>;
     using const_iterator         = sfl::dtl::normal_iterator<pointer, true>;
     using reverse_iterator       = std::reverse_iterator<iterator>;
@@ -91,15 +118,19 @@ public:
 
 private:
 
-    template <bool WithInternalStorage = true, typename = void>
-    class data_base
+    template <bool WithInternalStorage, typename Dummy = void>
+    class small_vector_data_base;
+
+    template <typename Dummy>
+    class small_vector_data_base<true, Dummy>
     {
     private:
 
-        union
-        {
-            value_type internal_storage_[N];
-        };
+        #if 1
+        priv_value_type internal_storage_[N];
+        #else
+        union { value_type internal_storage_[N]; };
+        #endif
 
     public:
 
@@ -107,23 +138,26 @@ private:
         pointer last_;
         pointer eos_;
 
-        data_base() noexcept
-            : first_(std::pointer_traits<pointer>::pointer_to(*internal_storage_))
+        SFL_CONSTEXPR_20
+        small_vector_data_base() noexcept
+            : first_(std::pointer_traits<priv_pointer>::pointer_to(*internal_storage_))
             , last_(first_)
             , eos_(first_ + N)
         {}
 
-        ~data_base()
+        SFL_CONSTEXPR_20
+        ~small_vector_data_base()
         {}
 
+        SFL_CONSTEXPR_20
         pointer internal_storage() noexcept
         {
-            return std::pointer_traits<pointer>::pointer_to(*internal_storage_);
+            return std::pointer_traits<priv_pointer>::pointer_to(*internal_storage_);
         }
     };
 
     template <typename Dummy>
-    class data_base<false, Dummy>
+    class small_vector_data_base<false, Dummy>
     {
     public:
 
@@ -131,46 +165,59 @@ private:
         pointer last_;
         pointer eos_;
 
-        data_base() noexcept
+        SFL_CONSTEXPR_20
+        small_vector_data_base() noexcept
             : first_(nullptr)
             , last_(nullptr)
             , eos_(nullptr)
         {}
 
+        SFL_CONSTEXPR_20
+        ~small_vector_data_base()
+        {}
+
+        SFL_CONSTEXPR_20
         pointer internal_storage() noexcept
         {
             return nullptr;
         }
     };
 
-    class data : public data_base<(N > 0)> , public allocator_type
+    class small_vector_data
+        : public small_vector_data_base<(N > 0)>
+        , public priv_allocator_type
     {
     public:
 
-        data() noexcept(std::is_nothrow_default_constructible<allocator_type>::value)
-            : allocator_type()
+        SFL_CONSTEXPR_20
+        small_vector_data()
+            : priv_allocator_type()
         {}
 
-        data(const allocator_type& alloc) noexcept(std::is_nothrow_copy_constructible<allocator_type>::value)
-            : allocator_type(alloc)
+        SFL_CONSTEXPR_20
+        small_vector_data(const allocator_type& alloc)
+            : priv_allocator_type(alloc)
         {}
 
-        data(allocator_type&& other) noexcept(std::is_nothrow_move_constructible<allocator_type>::value)
-            : allocator_type(std::move(other))
+        SFL_CONSTEXPR_20
+        small_vector_data(allocator_type&& other)
+            : priv_allocator_type(std::move(other))
         {}
 
-        allocator_type& ref_to_alloc() noexcept
+        SFL_CONSTEXPR_20
+        priv_allocator_type& ref_to_alloc() noexcept
         {
             return *this;
         }
 
-        const allocator_type& ref_to_alloc() const noexcept
+        SFL_CONSTEXPR_20
+        const priv_allocator_type& ref_to_alloc() const noexcept
         {
             return *this;
         }
     };
 
-    data data_;
+    small_vector_data data_;
 
 public:
 
@@ -178,6 +225,7 @@ public:
     // ---- CONSTRUCTION AND DESTRUCTION --------------------------------------
     //
 
+    SFL_CONSTEXPR_20
     small_vector() noexcept
     (
         std::is_nothrow_default_constructible<Allocator>::value
@@ -185,6 +233,7 @@ public:
         : data_()
     {}
 
+    SFL_CONSTEXPR_20
     explicit small_vector(const Allocator& alloc) noexcept
     (
         std::is_nothrow_copy_constructible<Allocator>::value
@@ -192,24 +241,28 @@ public:
         : data_(alloc)
     {}
 
+    SFL_CONSTEXPR_20
     small_vector(size_type n)
         : data_()
     {
         initialize_default_n(n);
     }
 
+    SFL_CONSTEXPR_20
     explicit small_vector(size_type n, const Allocator& alloc)
         : data_(alloc)
     {
         initialize_default_n(n);
     }
 
+    SFL_CONSTEXPR_20
     small_vector(size_type n, const T& value)
         : data_()
     {
         initialize_fill_n(n, value);
     }
 
+    SFL_CONSTEXPR_20
     small_vector(size_type n, const T& value, const Allocator& alloc)
         : data_(alloc)
     {
@@ -218,6 +271,7 @@ public:
 
     template <typename InputIt,
               sfl::dtl::enable_if_t<sfl::dtl::is_input_iterator<InputIt>::value>* = nullptr>
+    SFL_CONSTEXPR_20
     small_vector(InputIt first, InputIt last)
         : data_()
     {
@@ -226,20 +280,24 @@ public:
 
     template <typename InputIt,
               sfl::dtl::enable_if_t<sfl::dtl::is_input_iterator<InputIt>::value>* = nullptr>
+    SFL_CONSTEXPR_20
     small_vector(InputIt first, InputIt last, const Allocator& alloc)
         : data_(alloc)
     {
         initialize_range(first, last);
     }
 
+    SFL_CONSTEXPR_20
     small_vector(std::initializer_list<T> ilist)
         : small_vector(ilist.begin(), ilist.end())
     {}
 
+    SFL_CONSTEXPR_20
     small_vector(std::initializer_list<T> ilist, const Allocator& alloc)
         : small_vector(ilist.begin(), ilist.end(), alloc)
     {}
 
+    SFL_CONSTEXPR_20
     small_vector(const small_vector& other)
         : data_
         (
@@ -252,18 +310,21 @@ public:
         initialize_copy(other);
     }
 
+    SFL_CONSTEXPR_20
     small_vector(const small_vector& other, const Allocator& alloc)
         : data_(alloc)
     {
         initialize_copy(other);
     }
 
+    SFL_CONSTEXPR_20
     small_vector(small_vector&& other)
         : data_(std::move(other.data_.ref_to_alloc()))
     {
         initialize_move(other);
     }
 
+    SFL_CONSTEXPR_20
     small_vector(small_vector&& other, const Allocator& alloc)
         : data_(alloc)
     {
@@ -273,6 +334,7 @@ public:
 #if SFL_CPP_VERSION >= SFL_CPP_20
 
     template <sfl::dtl::container_compatible_range<value_type> Range>
+    SFL_CONSTEXPR_20
     small_vector(sfl::from_range_t, Range&& range)
         : data_()
     {
@@ -280,6 +342,7 @@ public:
     }
 
     template <sfl::dtl::container_compatible_range<value_type> Range>
+    SFL_CONSTEXPR_20
     small_vector(sfl::from_range_t, Range&& range, const Allocator& alloc)
         : data_(alloc)
     {
@@ -304,6 +367,7 @@ public:
 
 #endif // before C++20
 
+    SFL_CONSTEXPR_20
     ~small_vector()
     {
         sfl::dtl::destroy_a
@@ -318,7 +382,7 @@ public:
             sfl::dtl::deallocate
             (
                 data_.ref_to_alloc(),
-                data_.first_,
+                static_cast<priv_pointer>(data_.first_),
                 std::distance(data_.first_, data_.eos_)
             );
         }
@@ -328,6 +392,7 @@ public:
     // ---- ASSIGNMENT --------------------------------------------------------
     //
 
+    SFL_CONSTEXPR_20
     void assign(size_type n, const T& value)
     {
         assign_fill_n(n, value);
@@ -335,11 +400,13 @@ public:
 
     template <typename InputIt,
               sfl::dtl::enable_if_t<sfl::dtl::is_input_iterator<InputIt>::value>* = nullptr>
+    SFL_CONSTEXPR_20
     void assign(InputIt first, InputIt last)
     {
         assign_range(first, last);
     }
 
+    SFL_CONSTEXPR_20
     void assign(std::initializer_list<T> ilist)
     {
         assign_range(ilist.begin(), ilist.end());
@@ -348,6 +415,7 @@ public:
 #if SFL_CPP_VERSION >= SFL_CPP_20
 
     template <sfl::dtl::container_compatible_range<value_type> Range>
+    SFL_CONSTEXPR_20
     void assign_range(Range&& range)
     {
         if constexpr (std::ranges::forward_range<Range>)
@@ -372,18 +440,21 @@ public:
 
 #endif // before C++20
 
+    SFL_CONSTEXPR_20
     small_vector& operator=(const small_vector& other)
     {
         assign_copy(other);
         return *this;
     }
 
+    SFL_CONSTEXPR_20
     small_vector& operator=(small_vector&& other)
     {
         assign_move(other);
         return *this;
     }
 
+    SFL_CONSTEXPR_20
     small_vector& operator=(std::initializer_list<T> ilist)
     {
         assign_range(ilist.begin(), ilist.end());
@@ -395,6 +466,7 @@ public:
     //
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     allocator_type get_allocator() const noexcept
     {
         return data_.ref_to_alloc();
@@ -405,78 +477,91 @@ public:
     //
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     iterator begin() noexcept
     {
         return iterator(data_.first_);
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_iterator begin() const noexcept
     {
         return const_iterator(data_.first_);
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_iterator cbegin() const noexcept
     {
         return const_iterator(data_.first_);
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     iterator end() noexcept
     {
         return iterator(data_.last_);
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_iterator end() const noexcept
     {
         return const_iterator(data_.last_);
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_iterator cend() const noexcept
     {
         return const_iterator(data_.last_);
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     reverse_iterator rbegin() noexcept
     {
         return reverse_iterator(end());
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_reverse_iterator rbegin() const noexcept
     {
         return const_reverse_iterator(end());
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_reverse_iterator crbegin() const noexcept
     {
         return const_reverse_iterator(end());
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     reverse_iterator rend() noexcept
     {
         return reverse_iterator(begin());
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_reverse_iterator rend() const noexcept
     {
         return const_reverse_iterator(begin());
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_reverse_iterator crend() const noexcept
     {
         return const_reverse_iterator(begin());
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     iterator nth(size_type pos) noexcept
     {
         SFL_ASSERT(pos <= size());
@@ -484,6 +569,7 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_iterator nth(size_type pos) const noexcept
     {
         SFL_ASSERT(pos <= size());
@@ -491,6 +577,7 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     size_type index_of(const_iterator pos) const noexcept
     {
         SFL_ASSERT(cbegin() <= pos && pos <= cend());
@@ -502,18 +589,21 @@ public:
     //
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     bool empty() const noexcept
     {
         return data_.first_ == data_.last_;
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     size_type size() const noexcept
     {
         return std::distance(data_.first_, data_.last_);
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     size_type max_size() const noexcept
     {
         return std::min<size_type>
@@ -524,17 +614,20 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     size_type capacity() const noexcept
     {
         return std::distance(data_.first_, data_.eos_);
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     size_type available() const noexcept
     {
         return std::distance(data_.last_, data_.eos_);
     }
 
+    SFL_CONSTEXPR_20
     void reserve(size_type new_cap)
     {
         check_size(new_cap, "sfl::small_vector::reserve");
@@ -574,7 +667,7 @@ public:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        data_.first_,
+                        static_cast<priv_pointer>(data_.first_),
                         std::distance(data_.first_, data_.eos_)
                     );
 
@@ -604,7 +697,7 @@ public:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        new_first,
+                        static_cast<priv_pointer>(new_first),
                         new_cap
                     );
 
@@ -623,7 +716,7 @@ public:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        data_.first_,
+                        static_cast<priv_pointer>(data_.first_),
                         std::distance(data_.first_, data_.eos_)
                     );
                 }
@@ -635,6 +728,7 @@ public:
         }
     }
 
+    SFL_CONSTEXPR_20
     void shrink_to_fit()
     {
         const size_type new_cap = size();
@@ -674,7 +768,7 @@ public:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        data_.first_,
+                        static_cast<priv_pointer>(data_.first_),
                         std::distance(data_.first_, data_.eos_)
                     );
 
@@ -704,7 +798,7 @@ public:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        new_first,
+                        static_cast<priv_pointer>(new_first),
                         new_cap
                     );
 
@@ -723,7 +817,7 @@ public:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        data_.first_,
+                        static_cast<priv_pointer>(data_.first_),
                         std::distance(data_.first_, data_.eos_)
                     );
                 }
@@ -740,6 +834,7 @@ public:
     //
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     reference at(size_type pos)
     {
         if (pos >= size())
@@ -751,6 +846,7 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_reference at(size_type pos) const
     {
         if (pos >= size())
@@ -762,6 +858,7 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     reference operator[](size_type pos) noexcept
     {
         SFL_ASSERT(pos < size());
@@ -769,6 +866,7 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_reference operator[](size_type pos) const noexcept
     {
         SFL_ASSERT(pos < size());
@@ -776,6 +874,7 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     reference front() noexcept
     {
         SFL_ASSERT(!empty());
@@ -783,6 +882,7 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_reference front() const noexcept
     {
         SFL_ASSERT(!empty());
@@ -790,6 +890,7 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     reference back() noexcept
     {
         SFL_ASSERT(!empty());
@@ -797,6 +898,7 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const_reference back() const noexcept
     {
         SFL_ASSERT(!empty());
@@ -804,12 +906,14 @@ public:
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     T* data() noexcept
     {
         return sfl::dtl::to_address(data_.first_);
     }
 
     SFL_NODISCARD
+    SFL_CONSTEXPR_20
     const T* data() const noexcept
     {
         return sfl::dtl::to_address(data_.first_);
@@ -819,6 +923,7 @@ public:
     // ---- MODIFIERS ---------------------------------------------------------
     //
 
+    SFL_CONSTEXPR_20
     void clear() noexcept
     {
         sfl::dtl::destroy_a
@@ -832,6 +937,7 @@ public:
     }
 
     template <typename... Args>
+    SFL_CONSTEXPR_20
     iterator emplace(const_iterator pos, Args&&... args)
     {
         SFL_ASSERT(cbegin() <= pos && pos <= cend());
@@ -964,7 +1070,7 @@ public:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        new_first,
+                        static_cast<priv_pointer>(new_first),
                         new_cap
                     );
                 }
@@ -984,7 +1090,7 @@ public:
                 sfl::dtl::deallocate
                 (
                     data_.ref_to_alloc(),
-                    data_.first_,
+                    static_cast<priv_pointer>(data_.first_),
                     std::distance(data_.first_, data_.eos_)
                 );
             }
@@ -997,18 +1103,21 @@ public:
         }
     }
 
+    SFL_CONSTEXPR_20
     iterator insert(const_iterator pos, const T& value)
     {
         SFL_ASSERT(cbegin() <= pos && pos <= cend());
         return emplace(pos, value);
     }
 
+    SFL_CONSTEXPR_20
     iterator insert(const_iterator pos, T&& value)
     {
         SFL_ASSERT(cbegin() <= pos && pos <= cend());
         return emplace(pos, std::move(value));
     }
 
+    SFL_CONSTEXPR_20
     iterator insert(const_iterator pos, size_type n, const T& value)
     {
         SFL_ASSERT(cbegin() <= pos && pos <= cend());
@@ -1017,12 +1126,14 @@ public:
 
     template <typename InputIt,
               sfl::dtl::enable_if_t<sfl::dtl::is_input_iterator<InputIt>::value>* = nullptr>
+    SFL_CONSTEXPR_20
     iterator insert(const_iterator pos, InputIt first, InputIt last)
     {
         SFL_ASSERT(cbegin() <= pos && pos <= cend());
         return insert_range(pos, first, last);
     }
 
+    SFL_CONSTEXPR_20
     iterator insert(const_iterator pos, std::initializer_list<T> ilist)
     {
         SFL_ASSERT(cbegin() <= pos && pos <= cend());
@@ -1032,6 +1143,7 @@ public:
 #if SFL_CPP_VERSION >= SFL_CPP_20
 
     template <sfl::dtl::container_compatible_range<value_type> Range>
+    SFL_CONSTEXPR_20
     iterator insert_range(const_iterator pos, Range&& range)
     {
         SFL_ASSERT(cbegin() <= pos && pos <= cend());
@@ -1059,6 +1171,7 @@ public:
 #endif // before C++20
 
     template <typename... Args>
+    SFL_CONSTEXPR_20
     reference emplace_back(Args&&... args)
     {
         if (data_.last_ != data_.eos_)
@@ -1141,7 +1254,7 @@ public:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        new_first,
+                        static_cast<priv_pointer>(new_first),
                         new_cap
                     );
                 }
@@ -1161,7 +1274,7 @@ public:
                 sfl::dtl::deallocate
                 (
                     data_.ref_to_alloc(),
-                    data_.first_,
+                    static_cast<priv_pointer>(data_.first_),
                     std::distance(data_.first_, data_.eos_)
                 );
             }
@@ -1174,11 +1287,13 @@ public:
         }
     }
 
+    SFL_CONSTEXPR_20
     void push_back(const T& value)
     {
         emplace_back(value);
     }
 
+    SFL_CONSTEXPR_20
     void push_back(T&& value)
     {
         emplace_back(std::move(value));
@@ -1187,6 +1302,7 @@ public:
 #if SFL_CPP_VERSION >= SFL_CPP_20
 
     template <sfl::dtl::container_compatible_range<value_type> Range>
+    SFL_CONSTEXPR_20
     void append_range(Range&& range)
     {
         insert_range(end(), std::forward<Range>(range));
@@ -1202,6 +1318,7 @@ public:
 
 #endif // before C++20
 
+    SFL_CONSTEXPR_20
     void pop_back()
     {
         SFL_ASSERT(!empty());
@@ -1211,6 +1328,7 @@ public:
         sfl::dtl::destroy_at_a(data_.ref_to_alloc(), data_.last_);
     }
 
+    SFL_CONSTEXPR_20
     iterator erase(const_iterator pos)
     {
         SFL_ASSERT(cbegin() <= pos && pos < cend());
@@ -1224,6 +1342,7 @@ public:
         return iterator(p);
     }
 
+    SFL_CONSTEXPR_20
     iterator erase(const_iterator first, const_iterator last)
     {
         SFL_ASSERT(cbegin() <= first && first <= last && last <= cend());
@@ -1245,6 +1364,7 @@ public:
         return iterator(p1);
     }
 
+    SFL_CONSTEXPR_20
     void resize(size_type n)
     {
         check_size(n, "sfl::small_vector::resize");
@@ -1334,7 +1454,7 @@ public:
                         sfl::dtl::deallocate
                         (
                             data_.ref_to_alloc(),
-                            new_first,
+                            static_cast<priv_pointer>(new_first),
                             n
                         );
                     }
@@ -1354,7 +1474,7 @@ public:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        data_.first_,
+                        static_cast<priv_pointer>(data_.first_),
                         std::distance(data_.first_, data_.eos_)
                     );
                 }
@@ -1375,6 +1495,7 @@ public:
         }
     }
 
+    SFL_CONSTEXPR_20
     void resize(size_type n, const T& value)
     {
         check_size(n, "sfl::small_vector::resize");
@@ -1465,7 +1586,7 @@ public:
                         sfl::dtl::deallocate
                         (
                             data_.ref_to_alloc(),
-                            new_first,
+                            static_cast<priv_pointer>(new_first),
                             n
                         );
                     }
@@ -1485,7 +1606,7 @@ public:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        data_.first_,
+                        static_cast<priv_pointer>(data_.first_),
                         std::distance(data_.first_, data_.eos_)
                     );
                 }
@@ -1507,6 +1628,7 @@ public:
         }
     }
 
+    SFL_CONSTEXPR_20
     void swap(small_vector& other)
     {
         if (this == &other)
@@ -1669,6 +1791,7 @@ public:
 
 private:
 
+    SFL_CONSTEXPR_20
     void check_size(size_type n, const char* msg)
     {
         if (n > max_size())
@@ -1677,6 +1800,7 @@ private:
         }
     }
 
+    SFL_CONSTEXPR_20
     size_type calculate_new_capacity(size_type num_additional_elements, const char* msg)
     {
         const size_type size = this->size();
@@ -1701,6 +1825,7 @@ private:
         }
     }
 
+    SFL_CONSTEXPR_20
     void reset(size_type new_cap = N)
     {
         sfl::dtl::destroy_a
@@ -1715,7 +1840,7 @@ private:
             sfl::dtl::deallocate
             (
                 data_.ref_to_alloc(),
-                data_.first_,
+                static_cast<priv_pointer>(data_.first_),
                 std::distance(data_.first_, data_.eos_)
             );
         }
@@ -1735,6 +1860,7 @@ private:
         }
     }
 
+    SFL_CONSTEXPR_20
     void initialize_default_n(size_type n)
     {
         check_size(n, "sfl::small_vector::initialize_default_n");
@@ -1759,13 +1885,19 @@ private:
         {
             if (n > N)
             {
-                sfl::dtl::deallocate(data_.ref_to_alloc(), data_.first_, n);
+                sfl::dtl::deallocate
+                (
+                    data_.ref_to_alloc(),
+                    static_cast<priv_pointer>(data_.first_),
+                    n
+                );
             }
 
             SFL_RETHROW;
         }
     }
 
+    SFL_CONSTEXPR_20
     void initialize_fill_n(size_type n, const T& value)
     {
         check_size(n, "sfl::small_vector::initialize_fill_n");
@@ -1791,7 +1923,12 @@ private:
         {
             if (n > N)
             {
-                sfl::dtl::deallocate(data_.ref_to_alloc(), data_.first_, n);
+                sfl::dtl::deallocate
+                (
+                    data_.ref_to_alloc(),
+                    static_cast<priv_pointer>(data_.first_),
+                    n
+                );
             }
 
             SFL_RETHROW;
@@ -1799,12 +1936,14 @@ private:
     }
 
     template <typename InputIt>
+    SFL_CONSTEXPR_20
     void initialize_range(InputIt first, InputIt last)
     {
         initialize_range(first, last, typename std::iterator_traits<InputIt>::iterator_category());
     }
 
     template <typename InputIt, typename Sentinel>
+    SFL_CONSTEXPR_20
     void initialize_range(InputIt first, Sentinel last, std::input_iterator_tag)
     {
         SFL_TRY
@@ -1829,7 +1968,7 @@ private:
                 sfl::dtl::deallocate
                 (
                     data_.ref_to_alloc(),
-                    data_.first_,
+                    static_cast<priv_pointer>(data_.first_),
                     std::distance(data_.first_, data_.eos_)
                 );
             }
@@ -1839,6 +1978,7 @@ private:
     }
 
     template <typename ForwardIt, typename Sentinel>
+    SFL_CONSTEXPR_20
     void initialize_range(ForwardIt first, Sentinel last, std::forward_iterator_tag)
     {
         const size_type n = std::distance(first, last);
@@ -1866,7 +2006,12 @@ private:
         {
             if (n > N)
             {
-                sfl::dtl::deallocate(data_.ref_to_alloc(), data_.first_, n);
+                sfl::dtl::deallocate
+                (
+                    data_.ref_to_alloc(),
+                    static_cast<priv_pointer>(data_.first_),
+                    n
+                );
             }
 
             SFL_RETHROW;
@@ -1876,6 +2021,7 @@ private:
 #if SFL_CPP_VERSION >= SFL_CPP_20
 
     template <sfl::dtl::container_compatible_range<value_type> Range>
+    SFL_CONSTEXPR_20
     void initialize_range(Range&& range)
     {
         if constexpr (std::ranges::forward_range<Range>)
@@ -1900,6 +2046,7 @@ private:
 
 #endif // before C++20
 
+    SFL_CONSTEXPR_20
     void initialize_copy(const small_vector& other)
     {
         const size_type n = other.size();
@@ -1927,13 +2074,19 @@ private:
         {
             if (n > N)
             {
-                sfl::dtl::deallocate(data_.ref_to_alloc(), data_.first_, n);
+                sfl::dtl::deallocate
+                (
+                    data_.ref_to_alloc(),
+                    static_cast<priv_pointer>(data_.first_),
+                    n
+                );
             }
 
             SFL_RETHROW;
         }
     }
 
+    SFL_CONSTEXPR_20
     void initialize_move(small_vector& other)
     {
         if (other.data_.first_ == other.data_.internal_storage())
@@ -1983,7 +2136,12 @@ private:
             {
                 if (n > N)
                 {
-                    sfl::dtl::deallocate(data_.ref_to_alloc(), data_.first_, n);
+                    sfl::dtl::deallocate
+                    (
+                        data_.ref_to_alloc(),
+                        static_cast<priv_pointer>(data_.first_),
+                        n
+                    );
                 }
 
                 SFL_RETHROW;
@@ -1991,6 +2149,7 @@ private:
         }
     }
 
+    SFL_CONSTEXPR_20
     void assign_fill_n(size_type n, const T& value)
     {
         check_size(n, "sfl::small_vector::assign_fill_n");
@@ -2052,12 +2211,14 @@ private:
     }
 
     template <typename InputIt>
+    SFL_CONSTEXPR_20
     void assign_range(InputIt first, InputIt last)
     {
         assign_range(first, last, typename std::iterator_traits<InputIt>::iterator_category());
     }
 
     template <typename InputIt, typename Sentinel>
+    SFL_CONSTEXPR_20
     void assign_range(InputIt first, Sentinel last, std::input_iterator_tag)
     {
         pointer curr = data_.first_;
@@ -2086,6 +2247,7 @@ private:
     }
 
     template <typename ForwardIt, typename Sentinel>
+    SFL_CONSTEXPR_20
     void assign_range(ForwardIt first, Sentinel last, std::forward_iterator_tag)
     {
         const size_type n = std::distance(first, last);
@@ -2148,6 +2310,7 @@ private:
         }
     }
 
+    SFL_CONSTEXPR_20
     void assign_copy(const small_vector& other)
     {
         if (this != &other)
@@ -2170,6 +2333,7 @@ private:
         }
     }
 
+    SFL_CONSTEXPR_20
     void assign_move(small_vector& other)
     {
         if (sfl::dtl::allocator_traits<allocator_type>::propagate_on_container_move_assignment::value)
@@ -2212,6 +2376,7 @@ private:
         }
     }
 
+    SFL_CONSTEXPR_20
     iterator insert_fill_n(const_iterator pos, size_type n, const T& value)
     {
         if (n == 0)
@@ -2374,7 +2539,7 @@ private:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        new_first,
+                        static_cast<priv_pointer>(new_first),
                         new_cap
                     );
                 }
@@ -2394,7 +2559,7 @@ private:
                 sfl::dtl::deallocate
                 (
                     data_.ref_to_alloc(),
-                    data_.first_,
+                    static_cast<priv_pointer>(data_.first_),
                     std::distance(data_.first_, data_.eos_)
                 );
             }
@@ -2408,12 +2573,14 @@ private:
     }
 
     template <typename InputIt>
+    SFL_CONSTEXPR_20
     iterator insert_range(const_iterator pos, InputIt first, InputIt last)
     {
         return insert_range(pos, first, last, typename std::iterator_traits<InputIt>::iterator_category());
     }
 
     template <typename InputIt, typename Sentinel>
+    SFL_CONSTEXPR_20
     iterator insert_range(const_iterator pos, InputIt first, Sentinel last, std::input_iterator_tag)
     {
         const difference_type offset = std::distance(cbegin(), pos);
@@ -2429,6 +2596,7 @@ private:
     }
 
     template <typename ForwardIt, typename Sentinel>
+    SFL_CONSTEXPR_20
     iterator insert_range(const_iterator pos, ForwardIt first, Sentinel last, std::forward_iterator_tag)
     {
         if (first == last)
@@ -2571,7 +2739,7 @@ private:
                     sfl::dtl::deallocate
                     (
                         data_.ref_to_alloc(),
-                        new_first,
+                        static_cast<priv_pointer>(new_first),
                         new_cap
                     );
                 }
@@ -2591,7 +2759,7 @@ private:
                 sfl::dtl::deallocate
                 (
                     data_.ref_to_alloc(),
-                    data_.first_,
+                    static_cast<priv_pointer>(data_.first_),
                     std::distance(data_.first_, data_.eos_)
                 );
             }
@@ -2611,6 +2779,7 @@ private:
 
 template <typename T, std::size_t N, typename A>
 SFL_NODISCARD
+SFL_CONSTEXPR_20
 bool operator==
 (
     const small_vector<T, N, A>& x,
@@ -2622,6 +2791,7 @@ bool operator==
 
 template <typename T, std::size_t N, typename A>
 SFL_NODISCARD
+SFL_CONSTEXPR_20
 bool operator!=
 (
     const small_vector<T, N, A>& x,
@@ -2633,6 +2803,7 @@ bool operator!=
 
 template <typename T, std::size_t N, typename A>
 SFL_NODISCARD
+SFL_CONSTEXPR_20
 bool operator<
 (
     const small_vector<T, N, A>& x,
@@ -2644,6 +2815,7 @@ bool operator<
 
 template <typename T, std::size_t N, typename A>
 SFL_NODISCARD
+SFL_CONSTEXPR_20
 bool operator>
 (
     const small_vector<T, N, A>& x,
@@ -2655,6 +2827,7 @@ bool operator>
 
 template <typename T, std::size_t N, typename A>
 SFL_NODISCARD
+SFL_CONSTEXPR_20
 bool operator<=
 (
     const small_vector<T, N, A>& x,
@@ -2666,6 +2839,7 @@ bool operator<=
 
 template <typename T, std::size_t N, typename A>
 SFL_NODISCARD
+SFL_CONSTEXPR_20
 bool operator>=
 (
     const small_vector<T, N, A>& x,
@@ -2676,6 +2850,7 @@ bool operator>=
 }
 
 template <typename T, std::size_t N, typename A>
+SFL_CONSTEXPR_20
 void swap
 (
     small_vector<T, N, A>& x,
@@ -2686,6 +2861,7 @@ void swap
 }
 
 template <typename T, std::size_t N, typename A, typename U>
+SFL_CONSTEXPR_20
 typename small_vector<T, N, A>::size_type
     erase(small_vector<T, N, A>& c, const U& value)
 {
@@ -2696,6 +2872,7 @@ typename small_vector<T, N, A>::size_type
 }
 
 template <typename T, std::size_t N, typename A, typename Predicate>
+SFL_CONSTEXPR_20
 typename small_vector<T, N, A>::size_type
     erase_if(small_vector<T, N, A>& c, Predicate pred)
 {
