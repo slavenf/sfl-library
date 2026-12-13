@@ -24,6 +24,7 @@
 #include <sfl/detail/type_traits/enable_if_t.hpp>
 #include <sfl/detail/type_traits/is_input_iterator.hpp>
 #include <sfl/detail/cpp.hpp>
+#include <sfl/detail/memory/to_address.hpp>
 
 #include <algorithm>    // lexicographical_compare, lower_bound, upper_bound
 #include <iterator>     // distance, next, prev
@@ -807,14 +808,14 @@ public:
     SFL_CONSTEXPR_20
     value_type* data() noexcept
     {
-        return ref_to_vector().data();
+        return sfl::dtl::to_address(ref_to_vector().data());
     }
 
     SFL_NODISCARD
     SFL_CONSTEXPR_20
     const value_type* data() const noexcept
     {
-        return ref_to_vector().data();
+        return sfl::dtl::to_address(ref_to_vector().data());
     }
 
 private:

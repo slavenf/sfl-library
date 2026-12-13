@@ -22,6 +22,7 @@
 #define SFL_DETAIL_UNORDERED_ASSOCIATIVE_VECTOR_HPP_INCLUDED
 
 #include <sfl/detail/algorithm/move.hpp>
+#include <sfl/detail/memory/to_address.hpp>
 #include <sfl/detail/type_traits/enable_if_t.hpp>
 #include <sfl/detail/type_traits/is_input_iterator.hpp>
 #include <sfl/detail/utility/ignore_unused.hpp>
@@ -755,14 +756,14 @@ public:
     SFL_CONSTEXPR_20
     value_type* data() noexcept
     {
-        return ref_to_vector().data();
+        return sfl::dtl::to_address(ref_to_vector().data());
     }
 
     SFL_NODISCARD
     SFL_CONSTEXPR_20
     const value_type* data() const noexcept
     {
-        return ref_to_vector().data();
+        return sfl::dtl::to_address(ref_to_vector().data());
     }
 
 private:
