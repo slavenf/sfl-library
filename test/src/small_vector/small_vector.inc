@@ -7194,3 +7194,271 @@ PRINT("Test NON-MEMBER erase_if(container&, Predicate)");
     CHECK(*vec.nth(0) == 10);
     CHECK(*vec.nth(1) == 30);
 }
+
+#if SFL_CPP_VERSION >= SFL_CPP_20
+
+PRINT("Test constexpr");
+{
+    constexpr auto test_constexpr_constructors = []() -> bool
+    {
+        std::allocator<int> alloc;
+
+        sfl::small_vector<int, 4> v_def;
+        if (!v_def.empty() || v_def.size() != 0 || v_def.capacity() != 4 || v_def.available() != 4)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 4> v_alloc(alloc);
+        if (!v_alloc.empty() || v_alloc.capacity() != 4)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 4> v_cnt_small(3);
+        if (v_cnt_small.size() != 3 || v_cnt_small[0] != 0 || v_cnt_small[1] != 0 || v_cnt_small[2] != 0)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 2> v_cnt_heap(5);
+        if (v_cnt_heap.size() != 5 || v_cnt_heap.capacity() < 5 || v_cnt_heap[0] != 0 || v_cnt_heap[4] != 0)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 4> v_cnt_alloc(2, alloc);
+        if (v_cnt_alloc.size() != 2 || v_cnt_alloc[0] != 0 || v_cnt_alloc[1] != 0)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 4> v_fill_small(3, 42);
+        if (v_fill_small.size() != 3 || v_fill_small[0] != 42 || v_fill_small[2] != 42)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 2> v_fill_heap(5, 99);
+        if (v_fill_heap.size() != 5 || v_fill_heap.capacity() < 5 || v_fill_heap[0] != 99 || v_fill_heap[4] != 99)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 3> v_fill_alloc(3, 77, alloc);
+        if (v_fill_alloc.size() != 3 || v_fill_alloc[0] != 77 || v_fill_alloc[2] != 77)
+        {
+            return false;
+        }
+
+        int raw_arr[5] = {10, 20, 30, 40, 50};
+        sfl::small_vector<int, 3> v_iter(raw_arr, raw_arr + 5);
+        if (v_iter.size() != 5 || v_iter[0] != 10 || v_iter[4] != 50)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 6> v_iter_alloc(raw_arr, raw_arr + 3, alloc);
+        if (v_iter_alloc.size() != 3 || v_iter_alloc[0] != 10 || v_iter_alloc[2] != 30)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 3> v_ilist = {1, 2, 3, 4};
+        if (v_ilist.size() != 4 || v_ilist[0] != 1 || v_ilist[3] != 4)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 5> v_ilist_alloc({5, 6, 7}, alloc);
+        if (v_ilist_alloc.size() != 3 || v_ilist_alloc[0] != 5 || v_ilist_alloc[2] != 7)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 3> v_copy(v_ilist);
+        if (v_copy.size() != 4 || v_copy[0] != 1 || v_copy[3] != 4)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 3> v_copy_alloc(v_ilist, alloc);
+        if (v_copy_alloc.size() != 4 || v_copy_alloc[0] != 1 || v_copy_alloc[3] != 4)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 3> v_move_heap(std::move(v_copy));
+        if (v_move_heap.size() != 4 || v_move_heap[0] != 1 || v_move_heap[3] != 4)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 4> v_move_small(std::move(v_fill_small));
+        if (v_move_small.size() != 3 || v_move_small[0] != 42 || v_move_small[2] != 42)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 3> v_move_alloc(std::move(v_copy_alloc), alloc);
+        if (v_move_alloc.size() != 4 || v_move_alloc[0] != 1 || v_move_alloc[3] != 4)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 4> v_from_range(sfl::from_range_t{}, raw_arr);
+        if (v_from_range.size() != 5 || v_from_range[0] != 10 || v_from_range[4] != 50)
+        {
+            return false;
+        }
+
+        sfl::small_vector<int, 4> v_from_range_alloc(sfl::from_range_t{}, raw_arr, alloc);
+        if (v_from_range_alloc.size() != 5 || v_from_range_alloc[0] != 10 || v_from_range_alloc[4] != 50)
+        {
+            return false;
+        }
+
+        return true;
+    };
+
+    constexpr auto test_constexpr_modifiers_and_access = []() -> bool
+    {
+        sfl::small_vector<int, 3> v;
+
+        if (v.max_size() == 0)
+        {
+            return false;
+        }
+
+        v.push_back(10);
+        int twenty = 20;
+        v.push_back(twenty);
+        v.emplace_back(30);
+
+        if (v.size() != 3 || v.capacity() != 3 || v.available() != 0)
+        {
+            return false;
+        }
+
+        if (v[0] != 10 || v.at(1) != 20 || v.front() != 10 || v.back() != 30)
+        {
+            return false;
+        }
+
+        v[0] = 11;
+        v.at(1) = 22;
+        v.front() = 100;
+        v.back() = 300;
+        *(v.data() + 1) = 200;
+
+        if (v[0] != 100 || v[1] != 200 || v[2] != 300)
+        {
+            return false;
+        }
+
+        const auto& cv = v;
+        if (cv[0] != 100 || cv.at(1) != 200 || cv.front() != 100 || cv.back() != 300 || *(cv.data() + 2) != 300)
+        {
+            return false;
+        }
+
+        v.emplace_back(400);
+        v.push_back(500);
+
+        if (v.size() != 5 || v.capacity() < 5 || v[3] != 400 || v[4] != 500)
+        {
+            return false;
+        }
+
+        v.reserve(10);
+        if (v.capacity() < 10 || v.size() != 5 || v[0] != 100 || v[4] != 500)
+        {
+            return false;
+        }
+
+        v.resize(7, 888);
+        if (v.size() != 7 || v[5] != 888 || v[6] != 888)
+        {
+            return false;
+        }
+
+        v.resize(9);
+        if (v.size() != 9 || v[7] != 0 || v[8] != 0)
+        {
+            return false;
+        }
+
+        v.resize(4);
+        if (v.size() != 4 || v[3] != 400)
+        {
+            return false;
+        }
+
+        v.shrink_to_fit();
+        if (v.capacity() != 4 || v.size() != 4)
+        {
+            return false;
+        }
+
+        v.resize(2);
+        v.shrink_to_fit();
+        if (v.capacity() != 3 || v.size() != 2 || v[0] != 100 || v[1] != 200)
+        {
+            return false;
+        }
+
+        v.clear();
+        if (!v.empty() || v.size() != 0 || v.capacity() != 3 || v.available() != 3)
+        {
+            return false;
+        }
+
+        return true;
+    };
+
+    constexpr auto test_constexpr_zero_capacity = []() -> bool
+    {
+        sfl::small_vector<int, 0> v;
+
+        if (!v.empty() || v.size() != 0 || v.capacity() != 0 || v.available() != 0 || v.data() != nullptr)
+        {
+            return false;
+        }
+
+        v.push_back(1);
+        int two = 2;
+        v.push_back(two);
+        v.emplace_back(3);
+
+        if (v.size() != 3 || v.capacity() < 3 || v[0] != 1 || v[1] != 2 || v[2] != 3)
+        {
+            return false;
+        }
+
+        v.reserve(8);
+        if (v.capacity() < 8 || v[2] != 3)
+        {
+            return false;
+        }
+
+        v.resize(2);
+        v.shrink_to_fit();
+        if (v.size() != 2 || v.capacity() != 2 || v[0] != 1 || v[1] != 2)
+        {
+            return false;
+        }
+
+        v.clear();
+        return v.empty() && v.size() == 0;
+    };
+
+    static_assert(test_constexpr_constructors());
+    static_assert(test_constexpr_modifiers_and_access());
+    static_assert(test_constexpr_zero_capacity());
+
+    CHECK(test_constexpr_constructors());
+    CHECK(test_constexpr_modifiers_and_access());
+    CHECK(test_constexpr_zero_capacity());
+}
+
+#endif

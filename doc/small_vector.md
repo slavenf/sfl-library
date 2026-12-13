@@ -124,8 +124,8 @@ namespace sfl
 | `difference_type`         | Signed integer type |
 | `reference`               | `T&` |
 | `const_reference`         | `const T&` |
-| `pointer`                 | Pointer to `value_type` |
-| `const_pointer`           | Pointer to `const value_type` |
+| `pointer`                 | Allocator pointer before C++20; storage-aware pointer to `value_type` in C++20 and later |
+| `const_pointer`           | Allocator const pointer before C++20; storage-aware pointer to `const value_type` in C++20 and later |
 | `iterator`                | [*LegacyRandomAccessIterator*](https://en.cppreference.com/w/cpp/named_req/RandomAccessIterator) and [*LegacyContiguousIterator*](https://en.cppreference.com/w/cpp/named_req/ContiguousIterator) to `value_type` |
 | `const_iterator`          | [*LegacyRandomAccessIterator*](https://en.cppreference.com/w/cpp/named_req/RandomAccessIterator) and [*LegacyContiguousIterator*](https://en.cppreference.com/w/cpp/named_req/ContiguousIterator) to `const value_type` |
 | `reverse_iterator`        | `std::reverse_iterator<iterator>` |
@@ -850,6 +850,17 @@ static constexpr size_type static_capacity = N;
 
 ### data
 
+In C++20 and later:
+
+1.  ```
+    pointer data() noexcept;
+    ```
+2.  ```
+    const_pointer data() const noexcept;
+    ```
+
+Before C++20:
+
 1.  ```
     T* data() noexcept;
     ```
@@ -858,7 +869,9 @@ static constexpr size_type static_capacity = N;
     ```
 
     **Effects:**
-    Returns pointer to the underlying array serving as element storage. The pointer is such that range `[data(), data() + size())` is always a valid range, even if the container is empty. `data()` is not dereferenceable if the container is empty.
+    Returns a pointer to the underlying array serving as element storage. The pointer is such that range `[data(), data() + size())` is always a valid range, even if the container is empty. `data()` is not dereferenceable if the container is empty.
+
+    In C++20 and later, the returned pointer is storage-aware so it can represent either inline storage or allocator-provided storage. Use `std::to_address(data())` when a raw pointer is needed.
 
     **Complexity:**
     Constant.
