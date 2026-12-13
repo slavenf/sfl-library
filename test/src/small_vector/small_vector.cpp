@@ -1,4 +1,3 @@
-#include <iostream>
 #undef NDEBUG // This is very important. Must be in the first line.
 
 #include "sfl/small_vector.hpp"
@@ -15,9 +14,7 @@
 #include "stateless_alloc_no_prop.hpp"
 #include "stateless_fancy_alloc.hpp"
 
-#include <iterator>
 #include <sstream>
-#include <type_traits>
 #include <vector>
 
 void test_small_vector_1()
