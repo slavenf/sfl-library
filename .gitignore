@@ -3,5 +3,6 @@
 benchmark/build/*
 
 test/build/*
+build/HelpMake/*
 
 workspace.code-workspace

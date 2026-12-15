@@ -219,6 +219,63 @@ private:
 
     small_vector_data data_;
 
+    SFL_CONSTEXPR_20
+    priv_pointer allocate_storage(size_type n)
+    {
+        if (n == 0)
+        {
+            return nullptr;
+        }
+
+        priv_allocator_type& alloc = data_.ref_to_alloc();
+        priv_pointer first = sfl::dtl::allocate(alloc, n);
+        priv_pointer current = first;
+        size_type constructed = 0;
+
+        SFL_TRY
+        {
+            while (constructed < n)
+            {
+                sfl::dtl::construct_at_a(alloc, current);
+                ++current;
+                ++constructed;
+            }
+        }
+        SFL_CATCH (...)
+        {
+            current = first;
+            while (constructed > 0)
+            {
+                sfl::dtl::destroy_at_a(alloc, current);
+                ++current;
+                --constructed;
+            }
+            sfl::dtl::deallocate(alloc, first, n);
+            SFL_RETHROW;
+        }
+
+        return first;
+    }
+
+    SFL_CONSTEXPR_20
+    void deallocate_storage(priv_allocator_type& alloc, priv_pointer first, size_type n) noexcept
+    {
+        if (first != nullptr)
+        {
+            const size_type count = n;
+            priv_pointer current = first;
+
+            while (n > 0)
+            {
+                sfl::dtl::destroy_at_a(alloc, current);
+                ++current;
+                --n;
+            }
+
+            sfl::dtl::deallocate(alloc, first, count);
+        }
+    }
+
 public:
 
     //
@@ -379,7 +436,7 @@ public:
 
         if (data_.first_ != data_.internal_storage())
         {
-            sfl::dtl::deallocate
+            deallocate_storage
             (
                 data_.ref_to_alloc(),
                 static_cast<priv_pointer>(data_.first_),
@@ -664,7 +721,7 @@ public:
                         data_.last_
                     );
 
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(data_.first_),
@@ -678,7 +735,7 @@ public:
             }
             else
             {
-                pointer new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
+                pointer new_first = allocate_storage(new_cap);
                 pointer new_last  = new_first;
                 pointer new_eos   = new_first + new_cap;
 
@@ -694,7 +751,7 @@ public:
                 }
                 SFL_CATCH (...)
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(new_first),
@@ -713,7 +770,7 @@ public:
 
                 if (data_.first_ != data_.internal_storage())
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(data_.first_),
@@ -765,7 +822,7 @@ public:
                         data_.last_
                     );
 
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(data_.first_),
@@ -779,7 +836,7 @@ public:
             }
             else
             {
-                pointer new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
+                pointer new_first = allocate_storage(new_cap);
                 pointer new_last  = new_first;
                 pointer new_eos   = new_first + new_cap;
 
@@ -795,7 +852,7 @@ public:
                 }
                 SFL_CATCH (...)
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(new_first),
@@ -814,7 +871,7 @@ public:
 
                 if (data_.first_ != data_.internal_storage())
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(data_.first_),
@@ -1007,7 +1064,7 @@ public:
             }
             else
             {
-                new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
+                new_first = allocate_storage(new_cap);
                 new_last  = new_first;
                 new_eos   = new_first + new_cap;
             }
@@ -1067,7 +1124,7 @@ public:
 
                 if (new_first != data_.internal_storage())
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(new_first),
@@ -1087,7 +1144,7 @@ public:
 
             if (data_.first_ != data_.internal_storage())
             {
-                sfl::dtl::deallocate
+                deallocate_storage
                 (
                     data_.ref_to_alloc(),
                     static_cast<priv_pointer>(data_.first_),
@@ -1206,7 +1263,7 @@ public:
             }
             else
             {
-                new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
+                new_first = allocate_storage(new_cap);
                 new_last  = new_first;
                 new_eos   = new_first + new_cap;
             }
@@ -1251,7 +1308,7 @@ public:
 
                 if (new_first != data_.internal_storage())
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(new_first),
@@ -1271,7 +1328,7 @@ public:
 
             if (data_.first_ != data_.internal_storage())
             {
-                sfl::dtl::deallocate
+                deallocate_storage
                 (
                     data_.ref_to_alloc(),
                     static_cast<priv_pointer>(data_.first_),
@@ -1402,7 +1459,7 @@ public:
                 }
                 else
                 {
-                    new_first = sfl::dtl::allocate(data_.ref_to_alloc(), n);
+                    new_first = allocate_storage(n);
                     new_last  = new_first;
                     new_eos   = new_first + n;
                 }
@@ -1451,7 +1508,7 @@ public:
 
                     if (new_first != data_.internal_storage())
                     {
-                        sfl::dtl::deallocate
+                        deallocate_storage
                         (
                             data_.ref_to_alloc(),
                             static_cast<priv_pointer>(new_first),
@@ -1471,7 +1528,7 @@ public:
 
                 if (data_.first_ != data_.internal_storage())
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(data_.first_),
@@ -1533,7 +1590,7 @@ public:
                 }
                 else
                 {
-                    new_first = sfl::dtl::allocate(data_.ref_to_alloc(), n);
+                    new_first = allocate_storage(n);
                     new_last  = new_first;
                     new_eos   = new_first + n;
                 }
@@ -1583,7 +1640,7 @@ public:
 
                     if (new_first != data_.internal_storage())
                     {
-                        sfl::dtl::deallocate
+                        deallocate_storage
                         (
                             data_.ref_to_alloc(),
                             static_cast<priv_pointer>(new_first),
@@ -1603,7 +1660,7 @@ public:
 
                 if (data_.first_ != data_.internal_storage())
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(data_.first_),
@@ -1837,7 +1894,7 @@ private:
 
         if (data_.first_ != data_.internal_storage())
         {
-            sfl::dtl::deallocate
+            deallocate_storage
             (
                 data_.ref_to_alloc(),
                 static_cast<priv_pointer>(data_.first_),
@@ -1851,7 +1908,7 @@ private:
 
         if (new_cap > N)
         {
-            data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
+            data_.first_ = allocate_storage(new_cap);
             data_.last_  = data_.first_;
             data_.eos_   = data_.first_ + new_cap;
 
@@ -1867,7 +1924,7 @@ private:
 
         if (n > N)
         {
-            data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), n);
+            data_.first_ = allocate_storage(n);
             data_.last_  = data_.first_;
             data_.eos_   = data_.first_ + n;
         }
@@ -1885,7 +1942,7 @@ private:
         {
             if (n > N)
             {
-                sfl::dtl::deallocate
+                deallocate_storage
                 (
                     data_.ref_to_alloc(),
                     static_cast<priv_pointer>(data_.first_),
@@ -1904,7 +1961,7 @@ private:
 
         if (n > N)
         {
-            data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), n);
+            data_.first_ = allocate_storage(n);
             data_.last_  = data_.first_;
             data_.eos_   = data_.first_ + n;
         }
@@ -1923,7 +1980,7 @@ private:
         {
             if (n > N)
             {
-                sfl::dtl::deallocate
+                deallocate_storage
                 (
                     data_.ref_to_alloc(),
                     static_cast<priv_pointer>(data_.first_),
@@ -1965,7 +2022,7 @@ private:
 
             if (data_.first_ != data_.internal_storage())
             {
-                sfl::dtl::deallocate
+                deallocate_storage
                 (
                     data_.ref_to_alloc(),
                     static_cast<priv_pointer>(data_.first_),
@@ -1987,7 +2044,7 @@ private:
 
         if (n > N)
         {
-            data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), n);
+            data_.first_ = allocate_storage(n);
             data_.last_  = data_.first_;
             data_.eos_   = data_.first_ + n;
         }
@@ -2006,7 +2063,7 @@ private:
         {
             if (n > N)
             {
-                sfl::dtl::deallocate
+                deallocate_storage
                 (
                     data_.ref_to_alloc(),
                     static_cast<priv_pointer>(data_.first_),
@@ -2055,7 +2112,7 @@ private:
 
         if (n > N)
         {
-            data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), n);
+            data_.first_ = allocate_storage(n);
             data_.last_  = data_.first_;
             data_.eos_   = data_.first_ + n;
         }
@@ -2074,7 +2131,7 @@ private:
         {
             if (n > N)
             {
-                sfl::dtl::deallocate
+                deallocate_storage
                 (
                     data_.ref_to_alloc(),
                     static_cast<priv_pointer>(data_.first_),
@@ -2117,7 +2174,7 @@ private:
 
             if (n > N)
             {
-                data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), n);
+                data_.first_ = allocate_storage(n);
                 data_.last_  = data_.first_;
                 data_.eos_   = data_.first_ + n;
             }
@@ -2136,7 +2193,7 @@ private:
             {
                 if (n > N)
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(data_.first_),
@@ -2470,7 +2527,7 @@ private:
             }
             else
             {
-                new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
+                new_first = allocate_storage(new_cap);
                 new_last  = new_first;
                 new_eos   = new_first + new_cap;
             }
@@ -2536,7 +2593,7 @@ private:
 
                 if (new_first != data_.internal_storage())
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(new_first),
@@ -2556,7 +2613,7 @@ private:
 
             if (data_.first_ != data_.internal_storage())
             {
-                sfl::dtl::deallocate
+                deallocate_storage
                 (
                     data_.ref_to_alloc(),
                     static_cast<priv_pointer>(data_.first_),
@@ -2690,7 +2747,7 @@ private:
             }
             else
             {
-                new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
+                new_first = allocate_storage(new_cap);
                 new_last  = new_first;
                 new_eos   = new_first + new_cap;
             }
@@ -2736,7 +2793,7 @@ private:
 
                 if (new_first != data_.internal_storage())
                 {
-                    sfl::dtl::deallocate
+                    deallocate_storage
                     (
                         data_.ref_to_alloc(),
                         static_cast<priv_pointer>(new_first),
@@ -2756,7 +2813,7 @@ private:
 
             if (data_.first_ != data_.internal_storage())
             {
-                sfl::dtl::deallocate
+                deallocate_storage
                 (
                     data_.ref_to_alloc(),
                     static_cast<priv_pointer>(data_.first_),
