@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">
 
-  <!-- Vector -->
+  <!-- Vectors -->
   <Type Name="sfl::vector&lt;*&gt;">
     <AlternativeType Name="sfl::devector&lt;*&gt;" />
     <AlternativeType Name="sfl::small_vector&lt;*,*,*&gt;" />
@@ -31,18 +31,34 @@
   </Type>
 
   <Type Name="sfl::static_vector&lt;*,*&gt;">
-    <Intrinsic Name="size" Expression="data_.last_ - data_.first_" />
+    <Intrinsic Name="first" Expression="&amp;data_.storage_.storage_[0]" />
+    <Intrinsic Name="size" Expression="data_.last_ - &amp;data_.storage_.storage_[0]" />
     <DisplayString>{{ size={size()} }}</DisplayString>
     <Expand>
       <Item Name="[size]" ExcludeView="simple">size()</Item>
       <Item Name="[capacity]" ExcludeView="simple">static_capacity</Item>
       <ArrayItems>
         <Size>size()</Size>
-        <ValuePointer>data_.first_</ValuePointer>
+        <ValuePointer>first()</ValuePointer>
       </ArrayItems>
     </Expand>
   </Type>
 
+  <Type Name="sfl::static_vector&lt;*,*&gt;" Priority="MediumLow">
+    <Intrinsic Name="first" Expression="&amp;data_.storage_.storage_[0].value_" />
+    <Intrinsic Name="size" Expression="data_.last_.ptr_ - &amp;data_.storage_.storage_[0]" />
+    <DisplayString>{{ size={size()} }}</DisplayString>
+    <Expand>
+      <Item Name="[size]" ExcludeView="simple">size()</Item>
+      <Item Name="[capacity]" ExcludeView="simple">static_capacity</Item>
+      <ArrayItems>
+        <Size>size()</Size>
+        <ValuePointer>first()</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+
+  <!-- Segmented vectors -->
   <Type Name="sfl::segmented_vector&lt;*,*,*&gt;">
     <Intrinsic Name="size"
         Expression="((data_.last_.segment_ - data_.first_.segment_) * segment_capacity)
@@ -101,7 +117,7 @@
     </Expand>
   </Type>
 
-  <!-- Map -->
+  <!-- Maps and multimaps -->
   <Type Name="sfl::map&lt;*,*,*,*&gt;">
     <Intrinsic Name="size" Expression="tree_.data_.size_" />
     <DisplayString>{{ size={size()} }}</DisplayString>
@@ -123,7 +139,7 @@
     </Expand>
   </Type>
 
-  <Type Name="sfl::small_multimap&lt;*,*,*,*,*&gt;">
+  <Type Name="sfl::multimap&lt;*,*,*,*&gt;">
     <Intrinsic Name="size" Expression="tree_.data_.size_" />
     <DisplayString>{{ size={size()} }}</DisplayString>
     <Expand>
@@ -131,13 +147,13 @@
       <TreeItems>
         <Size>tree_.data_.size_</Size>
         <HeadPointer>
-          (sfl::small_multimap&lt;$T1,$T2,$T3,$T4,$T5&gt;::tree_type::node_pointer)tree_.data_.header_.left_
+          (sfl::multimap&lt;$T1,$T2,$T3,$T4&gt;::tree_type::node_pointer)tree_.data_.header_.left_
         </HeadPointer>
         <LeftPointer>
-          (sfl::small_multimap&lt;$T1,$T2,$T3,$T4,$T5&gt;::tree_type::node_pointer)left_
+          (sfl::multimap&lt;$T1,$T2,$T3,$T4&gt;::tree_type::node_pointer)left_
         </LeftPointer>
         <RightPointer>
-          (sfl::small_multimap&lt;$T1,$T2,$T3,$T4,$T5&gt;::tree_type::node_pointer)right_
+          (sfl::multimap&lt;$T1,$T2,$T3,$T4&gt;::tree_type::node_pointer)right_
         </RightPointer>
         <ValueNode Name="[{value_.value_.first}]">value_.value_.second</ValueNode>
       </TreeItems>
@@ -165,43 +181,24 @@
     </Expand>
   </Type>
 
-  <Type Name="sfl::small_flat_map&lt;*,*,*,*,*&gt;">
-    <AlternativeType Name="sfl::small_flat_multimap&lt;*,*,*,*,*&gt;" />
-    <AlternativeType Name="sfl::small_unordered_linear_map&lt;*,*,*,*&gt;" />
-    <AlternativeType Name="sfl::small_unordered_linear_multimap&lt;*,*,*,*,*&gt;" />
-    <Intrinsic Name="size" Expression="impl_.data_.last_ - impl_.data_.first_" />
+  <Type Name="sfl::small_multimap&lt;*,*,*,*,*&gt;">
+    <Intrinsic Name="size" Expression="tree_.data_.size_" />
     <DisplayString>{{ size={size()} }}</DisplayString>
     <Expand>
-      <Item Name="[size]" ExcludeView="simple">size()</Item>
-      <Item Name="[capacity]" ExcludeView="simple">impl_.data_.eos_ - impl_.data_.first_</Item>
-      <CustomListItems>
-        <Variable Name="i" InitialValue="0" />
-        <Size>size()</Size>
-        <Loop>
-          <Item Name="[{impl_.data_.first_[i].first}]">impl_.data_.first_[i].second</Item>
-          <Exec>i++</Exec>
-        </Loop>
-      </CustomListItems>
-    </Expand>
-  </Type>
-
-  <Type Name="sfl::static_flat_map&lt;*,*,*,*&gt;">
-    <AlternativeType Name="sfl::static_flat_multimap&lt;*,*,*,*&gt;" />
-    <AlternativeType Name="sfl::static_unordered_linear_map&lt;*,*,*,*&gt;" />
-    <AlternativeType Name="sfl::static_unordered_linear_multimap&lt;*,*,*,*&gt;" />
-    <Intrinsic Name="size" Expression="impl_.data_.last_ - impl_.data_.first_" />
-    <DisplayString>{{ size={impl_.data_.last_ - impl_.data_.first_} }}</DisplayString>
-    <Expand>
-      <Item Name="[size]" ExcludeView="simple">size()</Item>
-      <Item Name="[capacity]" ExcludeView="simple">static_capacity</Item>
-      <CustomListItems>
-        <Variable Name="i" InitialValue="0" />
-        <Size>size()</Size>
-        <Loop>
-          <Item Name="[{impl_.data_.first_[i].first}]">impl_.data_.first_[i].second</Item>
-          <Exec>i++</Exec>
-        </Loop>
-      </CustomListItems>
+      <Item Name="[size]">size()</Item>
+      <TreeItems>
+        <Size>tree_.data_.size_</Size>
+        <HeadPointer>
+          (sfl::small_multimap&lt;$T1,$T2,$T3,$T4,$T5&gt;::tree_type::node_pointer)tree_.data_.header_.left_
+        </HeadPointer>
+        <LeftPointer>
+          (sfl::small_multimap&lt;$T1,$T2,$T3,$T4,$T5&gt;::tree_type::node_pointer)left_
+        </LeftPointer>
+        <RightPointer>
+          (sfl::small_multimap&lt;$T1,$T2,$T3,$T4,$T5&gt;::tree_type::node_pointer)right_
+        </RightPointer>
+        <ValueNode Name="[{value_.value_.first}]">value_.value_.second</ValueNode>
+      </TreeItems>
     </Expand>
   </Type>
 
@@ -249,6 +246,72 @@
     </Expand>
   </Type>
 
+  <!-- Flat maps and unordered linear maps -->
+  <Type Name="sfl::flat_map&lt;*,*,*,*&gt;">
+    <AlternativeType Name="sfl::flat_multimap&lt;*,*,*,*&gt;" />
+    <AlternativeType Name="sfl::small_flat_map&lt;*,*,*,*,*&gt;" />
+    <AlternativeType Name="sfl::small_flat_multimap&lt;*,*,*,*,*&gt;" />
+    <AlternativeType Name="sfl::small_unordered_linear_map&lt;*,*,*,*,*&gt;" />
+    <AlternativeType Name="sfl::small_unordered_linear_multimap&lt;*,*,*,*,*&gt;" />
+    <Intrinsic Name="size" Expression="impl_.data_.last_ - impl_.data_.first_" />
+    <DisplayString>{{ size={size()} }}</DisplayString>
+    <Expand>
+      <Item Name="[size]" ExcludeView="simple">size()</Item>
+      <Item Name="[capacity]" ExcludeView="simple">impl_.data_.eos_ - impl_.data_.first_</Item>
+      <CustomListItems>
+        <Variable Name="i" InitialValue="0" />
+        <Size>size()</Size>
+        <Loop>
+          <Item Name="[{impl_.data_.first_[i].first}]">impl_.data_.first_[i].second</Item>
+          <Exec>i++</Exec>
+        </Loop>
+      </CustomListItems>
+    </Expand>
+  </Type>
+
+  <Type Name="sfl::static_flat_map&lt;*,*,*,*&gt;">
+    <AlternativeType Name="sfl::static_flat_multimap&lt;*,*,*,*&gt;" />
+    <AlternativeType Name="sfl::static_unordered_linear_map&lt;*,*,*,*&gt;" />
+    <AlternativeType Name="sfl::static_unordered_linear_multimap&lt;*,*,*,*&gt;" />
+    <Intrinsic Name="first" Expression="&amp;impl_.data_.storage_.storage_[0]" />
+    <Intrinsic Name="size" Expression="impl_.data_.last_ - &amp;impl_.data_.storage_.storage_[0]" />
+    <DisplayString>{{ size={size()} }}</DisplayString>
+    <Expand>
+      <Item Name="[size]" ExcludeView="simple">size()</Item>
+      <Item Name="[capacity]" ExcludeView="simple">static_capacity</Item>
+      <CustomListItems>
+        <Variable Name="i" InitialValue="0" />
+        <Size>size()</Size>
+        <Loop>
+          <Item Name="[{first()[i].first}]">first()[i].second</Item>
+          <Exec>i++</Exec>
+        </Loop>
+      </CustomListItems>
+    </Expand>
+  </Type>
+
+  <Type Name="sfl::static_flat_map&lt;*,*,*,*&gt;" Priority="MediumLow">
+    <AlternativeType Name="sfl::static_flat_multimap&lt;*,*,*,*&gt;" />
+    <AlternativeType Name="sfl::static_unordered_linear_map&lt;*,*,*,*&gt;" />
+    <AlternativeType Name="sfl::static_unordered_linear_multimap&lt;*,*,*,*&gt;" />
+    <Intrinsic Name="first" Expression="&amp;impl_.data_.storage_.storage_[0].value_" />
+    <Intrinsic Name="size" Expression="impl_.data_.last_.ptr_ - &amp;impl_.data_.storage_.storage_[0]" />
+    <DisplayString>{{ size={size()} }}</DisplayString>
+    <Expand>
+      <Item Name="[size]" ExcludeView="simple">size()</Item>
+      <Item Name="[capacity]" ExcludeView="simple">static_capacity</Item>
+      <CustomListItems>
+        <Variable Name="i" InitialValue="0" />
+        <Size>size()</Size>
+        <Loop>
+          <Item Name="[{first()[i].first}]">first()[i].second</Item>
+          <Exec>i++</Exec>
+        </Loop>
+      </CustomListItems>
+    </Expand>
+  </Type>
+
+  <!-- Unordered maps and multimaps -->
   <Type Name="sfl::unordered_map&lt;*,*,*,*,*&gt;">
     <Intrinsic Name="size" Expression="hash_table_.data_.size_" />
     <DisplayString>{{ size={size()} }}</DisplayString>
@@ -347,7 +410,7 @@
     </Expand>
   </Type>
 
-  <!-- Set -->
+  <!-- Sets and multisets -->
   <Type Name="sfl::set&lt;*,*,*&gt;">
     <AlternativeType Name="sfl::multiset&lt;*,*,*&gt;" />
     <Intrinsic Name="size" Expression="tree_.data_.size_" />
@@ -456,7 +519,11 @@
     </Expand>
   </Type>
 
-  <Type Name="sfl::small_flat_set&lt;*,*,*,*&gt;">
+  <!-- Flat sets and unordered linear sets -->
+  <Type Name="sfl::flat_set&lt;*,*,*&gt;">
+    <AlternativeType Name="sfl::flat_multiset&lt;*,*,*&gt;" />
+    <AlternativeType Name="sfl::small_flat_set&lt;*,*,*,*&gt;" />
+    <AlternativeType Name="sfl::small_flat_multiset&lt;*,*,*,*&gt;" />
     <AlternativeType Name="sfl::small_unordered_linear_set&lt;*,*,*,*&gt;" />
     <AlternativeType Name="sfl::small_unordered_linear_multiset&lt;*,*,*,*&gt;" />
     <Intrinsic Name="size" Expression="impl_.data_.last_ - impl_.data_.first_" />
@@ -473,20 +540,39 @@
 
   <Type Name="sfl::static_flat_set&lt;*,*,*&gt;">
     <AlternativeType Name="sfl::static_flat_multiset&lt;*,*,*&gt;" />
-    <AlternativeType Name="sfl::static_unordered_linear_multiset&lt;*,*,*&gt;" />
     <AlternativeType Name="sfl::static_unordered_linear_set&lt;*,*,*&gt;" />
-    <Intrinsic Name="size" Expression="impl_.data_.last_ - impl_.data_.first_" />
+    <AlternativeType Name="sfl::static_unordered_linear_multiset&lt;*,*,*&gt;" />
+    <Intrinsic Name="first" Expression="&amp;impl_.data_.storage_.storage_[0]" />
+    <Intrinsic Name="size" Expression="impl_.data_.last_ - &amp;impl_.data_.storage_.storage_[0]" />
     <DisplayString>{{ size={size()} }}</DisplayString>
     <Expand>
       <Item Name="[size]" ExcludeView="simple">size()</Item>
       <Item Name="[capacity]" ExcludeView="simple">static_capacity</Item>
       <ArrayItems>
         <Size>size()</Size>
-        <ValuePointer>impl_.data_.first_</ValuePointer>
+        <ValuePointer>first()</ValuePointer>
       </ArrayItems>
     </Expand>
   </Type>
 
+  <Type Name="sfl::static_flat_set&lt;*,*,*&gt;" Priority="MediumLow">
+    <AlternativeType Name="sfl::static_flat_multiset&lt;*,*,*&gt;" />
+    <AlternativeType Name="sfl::static_unordered_linear_set&lt;*,*,*&gt;" />
+    <AlternativeType Name="sfl::static_unordered_linear_multiset&lt;*,*,*&gt;" />
+    <Intrinsic Name="first" Expression="&amp;impl_.data_.storage_.storage_[0].value_" />
+    <Intrinsic Name="size" Expression="impl_.data_.last_.ptr_ - &amp;impl_.data_.storage_.storage_[0]" />
+    <DisplayString>{{ size={size()} }}</DisplayString>
+    <Expand>
+      <Item Name="[size]" ExcludeView="simple">size()</Item>
+      <Item Name="[capacity]" ExcludeView="simple">static_capacity</Item>
+      <ArrayItems>
+        <Size>size()</Size>
+        <ValuePointer>first()</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+
+  <!-- Unordered sets and multisets -->
   <Type Name="sfl::unordered_set&lt;*,*,*,*&gt;">
     <Intrinsic Name="size" Expression="hash_table_.data_.size_" />
     <DisplayString>{{ size={size()} }}</DisplayString>
